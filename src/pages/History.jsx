@@ -16,56 +16,20 @@ import {
   Database,
 } from "lucide-react";
 
-const demoRecords = [
-  {
-    id: "PN-1001",
-    file: "sample_xray_01.jpeg",
-    prediction: "Pneumonia",
-    confidence: 94.6,
-    date: "2026-12-14",
-  },
-  {
-    id: "PN-1002",
-    file: "sample_xray_02.jpeg",
-    prediction: "Normal",
-    confidence: 97.2,
-    date: "2026-12-13",
-  },
-  {
-    id: "PN-1003",
-    file: "sample_xray_03.png",
-    prediction: "Pneumonia",
-    confidence: 89.4,
-    date: "2026-12-12",
-  },
-  {
-    id: "PN-1004",
-    file: "sample_xray_04.jpeg",
-    prediction: "Normal",
-    confidence: 96.8,
-    date: "2026-12-11",
-  },
-  {
-    id: "PN-1005",
-    file: "sample_xray_05.png",
-    prediction: "Pneumonia",
-    confidence: 92.5,
-    date: "2026-12-10",
-  },
-  {
-    id: "PN-1006",
-    file: "sample_xray_06.jpeg",
-    prediction: "Normal",
-    confidence: 98.1,
-    date: "2026-12-09",
-  },
-];
+const HISTORY_KEY = "pneumonet-history-v1";
+
+function readHistory() {
+  try {
+    const records = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(records) ? records.filter(r => r && typeof r.id === "string" && typeof r.date === "string" && ["Normal", "Pneumonia"].includes(r.prediction) && Number.isFinite(r.confidence)) : [];
+  } catch { return []; }
+}
 
 export default function History() {
   const { darkMode } = useOutletContext();
   const navigate = useNavigate();
 
-  const [records, setRecords] = useState(demoRecords);
+  const [records, setRecords] = useState(readHistory);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [ascending, setAscending] = useState(false);
@@ -87,7 +51,7 @@ export default function History() {
 
       const matchesSearch =
         record.id.toLowerCase().includes(query) ||
-        record.file.toLowerCase().includes(query) ||
+        
         record.prediction.toLowerCase().includes(query);
 
       const matchesFilter =
@@ -102,10 +66,13 @@ export default function History() {
     );
 
   function deleteRecord(id) {
-    if (window.confirm("Delete this demonstration record?")) {
-      setRecords((previous) =>
-        previous.filter((record) => record.id !== id)
-      );
+    if (window.confirm("Delete this saved research record?")) {
+      const next = readHistory().filter(record => record.id !== id);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        setRecords(next);
+        setSelected(null);
+      } catch { window.alert("Unable to update local history."); }
     }
   }
 
@@ -113,24 +80,28 @@ export default function History() {
     const rows = [
       [
         "Analysis ID",
-        "File",
+        "Sample",
         "Prediction",
-        "Confidence (%)",
+        "Model score (%)",
+        "Normal score (%)",
+        "Pneumonia score (%)",
         "Date",
         "Mode",
       ],
       ...filteredRecords.map((record) => [
         record.id,
-        record.file,
+        "Research sample",
         record.prediction,
         record.confidence,
+        record.normal,
+        record.pneumonia,
         record.date,
-        "SIMULATION",
+        "RESEARCH ONLY",
       ]),
     ];
 
     const csv = rows
-      .map((row) => row.join(","))
+      .map((row) => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(","))
       .join("\n");
 
     const blob = new Blob([csv], {
@@ -141,7 +112,7 @@ export default function History() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "PneumoNet_Demo_History.csv";
+    link.download = "PneumoNet_History.csv";
     link.click();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -149,7 +120,7 @@ export default function History() {
 
   const stats = [
     {
-      title: "Total Demo Records",
+      title: "Total Saved Records",
       value: records.length,
       icon: Database,
       color: "#3b82f6",
@@ -188,7 +159,7 @@ export default function History() {
           </h1>
 
           <p className={`mt-2 ${muted}`}>
-            Explore and manage demonstration analysis records.
+            Explore and manage saved research predictions.
           </p>
         </div>
 
@@ -214,9 +185,7 @@ export default function History() {
         />
 
         <p className={`text-sm ${muted}`}>
-          All records on this page are fictional demonstration
-          data. Actual analysis history will be available
-          after backend and database integration.
+          Records are stored in this browser only. Use public sample images without patient information. Images and original filenames are not saved.
         </p>
       </div>
 
@@ -335,12 +304,12 @@ export default function History() {
                 </th>
 
                 <th className="p-4 whitespace-nowrap">
-                  File Name
+                  Sample
                 </th>
 
                 <th className="p-4">Prediction</th>
 
-                <th className="p-4">Confidence</th>
+                <th className="p-4">Model score</th>
 
                 <th className="p-4">
                   <button
@@ -375,7 +344,7 @@ export default function History() {
                         size={18}
                         className="text-slate-400 shrink-0"
                       />
-                      {record.file}
+                      Research sample
                     </div>
                   </td>
 
@@ -409,7 +378,7 @@ export default function History() {
                   </td>
 
                   <td className={`p-4 whitespace-nowrap ${muted}`}>
-                    {record.date}
+                    {new Date(record.date).toLocaleString()}
                   </td>
 
                   <td className="p-4">
@@ -457,7 +426,7 @@ export default function History() {
               </h3>
 
               <p className={`text-sm mt-2 ${muted}`}>
-                Try changing your search or prediction filter.
+                Run a new analysis or change your search filters.
               </p>
 
               <button
@@ -477,7 +446,7 @@ export default function History() {
         <div className={`p-5 border-t border-slate-500/20
         text-sm ${muted}`}>
           Showing {filteredRecords.length} of {records.length}
-          {" "}demonstration records
+          {" "}saved records
         </div>
       </div>
 
@@ -521,12 +490,14 @@ export default function History() {
 
               {[
                 ["Analysis ID", selected.id],
-                ["File Name", selected.file],
-                ["Example Prediction", selected.prediction],
-                ["Demo Confidence", `${selected.confidence}%`],
-                ["Date", selected.date],
+                ["Sample", "Research sample"],
+                ["Model prediction", selected.prediction],
+                ["Model score", `${selected.confidence}%`],
+                ["Normal score", `${selected.normal}%`],
+                ["Pneumonia score", `${selected.pneumonia}%`],
+                ["Date", new Date(selected.date).toLocaleString()],
                 ["Model", "MobileNetV2 + DenseNet121"],
-                ["Mode", "SIMULATION ONLY"],
+                ["Mode", "RESEARCH ONLY"],
               ].map(([label, value]) => (
                 <div
                   key={label}
@@ -547,8 +518,7 @@ export default function History() {
 
             <div className="mt-5 rounded-xl p-4
             bg-amber-500/10 text-amber-500 text-sm">
-              This is a fictional demonstration record,
-              not a medical diagnosis.
+              This is a saved research prediction, not a medical diagnosis. Model scores are not calibrated clinical probabilities.
             </div>
 
             <button

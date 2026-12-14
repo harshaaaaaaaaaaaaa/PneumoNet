@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -15,8 +14,8 @@ import {
 } from "lucide-react";
 
 import {
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -27,40 +26,31 @@ import {
   Cell,
 } from "recharts";
 
-const weeklyData = [
-  { day: "Mon", scans: 12 },
-  { day: "Tue", scans: 19 },
-  { day: "Wed", scans: 15 },
-  { day: "Thu", scans: 28 },
-  { day: "Fri", scans: 24 },
-  { day: "Sat", scans: 35 },
-  { day: "Sun", scans: 42 },
+const metricData = [
+  { day: "Accuracy", score: 84.94 },
+  { day: "Precision", score: 80.96 },
+  { day: "Recall", score: 99.23 },
+  { day: "F1", score: 89.17 },
+  { day: "Specificity", score: 61.11 },
+  { day: "Balanced acc.", score: 80.17 },
 ];
-
-const monthlyData = [
-  { day: "Week 1", scans: 85 },
-  { day: "Week 2", scans: 120 },
-  { day: "Week 3", scans: 105 },
-  { day: "Week 4", scans: 175 },
-];
-
 const predictionData = [
-  { name: "Normal", value: 65, color: "#14b8a6" },
-  { name: "Pneumonia", value: 35, color: "#f97316" },
+  { name: "Normal", value: 146, color: "#14b8a6" },
+  { name: "Pneumonia", value: 478, color: "#f97316" },
 ];
 
 const stats = [
   {
-    title: "Demo X-ray Scans",
-    value: "485",
-    subtitle: "Illustrative scan count",
+    title: "Evaluated X-rays",        
+    value: "624",
+    subtitle: "Local test split",
     icon: ScanLine,
     color: "#0d9488",
   },
   {
     title: "Test Accuracy",
-    value: "88.78%",
-    subtitle: "Previously reported result",
+    value: "84.94%",
+    subtitle: "Measured on local test split",
     icon: Target,
     color: "#2563eb",
   },
@@ -74,21 +64,21 @@ const stats = [
   {
     title: "Dataset Images",
     value: "5,856",
-    subtitle: "Chest X-ray dataset",
+    subtitle: "Chest X-ray dataset",  
     icon: Database,
     color: "#ea580c",
   },
 ];
 
-export default function Dashboard() {
+export default function Dashboard() { 
   const { darkMode } = useOutletContext();
-  const navigate = useNavigate();
-  const [period, setPeriod] = useState("weekly");
+  const navigate = useNavigate();     
+
 
   const cardStyle = `rounded-2xl border p-5 shadow-sm ${
     darkMode
       ? "bg-slate-900 border-slate-800"
-      : "bg-white border-slate-200"
+      : "bg-white border-slate-200"   
   }`;
 
   const textMuted = darkMode
@@ -96,13 +86,13 @@ export default function Dashboard() {
     : "text-slate-500";
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-7">       
 
-      {/* Dashboard Heading */}
+      {/* Dashboard Heading */}       
       <motion.div
         initial={{ opacity: 0, y: -15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-wrap items-center justify-between gap-4"
+        className="flex flex-wrap items-center justify-between gap-4"       
       >
         <div>
           <h1 className="text-3xl font-bold">
@@ -120,7 +110,7 @@ export default function Dashboard() {
           hover:bg-teal-700 text-white px-5 py-3
           rounded-xl font-medium cursor-pointer transition"
         >
-          <UploadCloud size={20} />
+          <UploadCloud size={20} />   
           New Analysis
         </button>
       </motion.div>
@@ -141,7 +131,7 @@ export default function Dashboard() {
             Hybrid Deep Learning Architecture
           </div>
 
-          <h2 className="text-3xl md:text-4xl font-bold leading-tight">
+          <h2 className="text-3xl md:text-4xl font-bold leading-tight">     
             AI-Powered Pneumonia Detection
           </h2>
 
@@ -158,7 +148,7 @@ export default function Dashboard() {
             flex items-center gap-2 cursor-pointer
             hover:bg-teal-50 transition"
           >
-            Start X-ray Analysis
+            Start X-ray Analysis      
             <ArrowUpRight size={18} />
           </button>
         </div>
@@ -170,21 +160,21 @@ export default function Dashboard() {
         />
       </motion.div>
 
-      {/* Statistics Cards */}
+      {/* Statistics Cards */}        
       <div className="grid grid-cols-1 sm:grid-cols-2
       xl:grid-cols-4 gap-5">
 
-        {stats.map((stat, index) => {
-          const Icon = stat.icon;
+        {stats.map((stat, index) => { 
+          const Icon = stat.icon;     
 
           return (
             <motion.div
-              key={stat.title}
+              key={stat.title}        
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
-              whileHover={{ y: -5 }}
-              className={cardStyle}
+              whileHover={{ y: -5 }}  
+              className={cardStyle}   
             >
               <div className="flex items-center justify-between">
 
@@ -195,7 +185,7 @@ export default function Dashboard() {
                     color: stat.color,
                   }}
                 >
-                  <Icon size={24} />
+                  <Icon size={24} />  
                 </div>
 
                 <ArrowUpRight
@@ -213,7 +203,7 @@ export default function Dashboard() {
               </h2>
 
               <p className={`text-xs mt-3 ${textMuted}`}>
-                {stat.subtitle}
+                {stat.subtitle}       
               </p>
             </motion.div>
           );
@@ -231,144 +221,91 @@ export default function Dashboard() {
 
             <div>
               <h2 className="text-lg font-bold">
-                Analysis Overview
+                Model Evaluation     
               </h2>
 
               <p className={`text-sm mt-1 ${textMuted}`}>
-                Simulated analysis activity
+                Measured metrics on 624 local test images
               </p>
             </div>
 
-            <div className={`flex p-1 rounded-lg ${
-              darkMode ? "bg-slate-800" : "bg-slate-100"
-            }`}>
-
-              {["weekly", "monthly"].map((item) => (
-                <button
-                  key={item}
-                  onClick={() => setPeriod(item)}
-                  className={`px-4 py-2 rounded-lg text-sm
-                  capitalize cursor-pointer transition ${
-                    period === item
-                      ? "bg-teal-600 text-white"
-                      : textMuted
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
           </div>
 
           <ResponsiveContainer width="100%" height={280}>
-            <AreaChart
-              data={
-                period === "weekly"
-                  ? weeklyData
-                  : monthlyData
-              }
-            >
-              <defs>
-                <linearGradient
-                  id="scanGradient"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor="#14b8a6"
-                    stopOpacity={0.4}
-                  />
-
-                  <stop
-                    offset="95%"
-                    stopColor="#14b8a6"
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-              </defs>
-
+            <BarChart data={metricData} margin={{ bottom: 30 }}>
               <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
+                strokeDasharray="3 3" 
+                vertical={false}      
                 stroke={darkMode ? "#334155" : "#e2e8f0"}
               />
 
               <XAxis
-                dataKey="day"
-                stroke="#94a3b8"
-                axisLine={false}
-                tickLine={false}
+                dataKey="day" interval={0} angle={-25} textAnchor="end" height={55} tick={{fontSize: 11}}
+                stroke="#94a3b8"      
+                axisLine={false}      
+                tickLine={false}      
               />
 
-              <YAxis
-                stroke="#94a3b8"
-                axisLine={false}
-                tickLine={false}
+              <YAxis domain={[0, 100]} unit="%"
+                stroke="#94a3b8"      
+                axisLine={false}      
+                tickLine={false}      
               />
 
-              <Tooltip
-                contentStyle={{
+              <Tooltip formatter={(value) => [`${value}%`, "Score"]}
+                contentStyle={{       
                   backgroundColor: darkMode
-                    ? "#1e293b"
-                    : "#ffffff",
+                    ? "#1e293b"       
+                    : "#ffffff",      
                   borderRadius: "12px",
                   border: "1px solid #94a3b8",
                   color: darkMode ? "#ffffff" : "#0f172a",
                 }}
               />
 
-              <Area
-                type="monotone"
-                dataKey="scans"
-                stroke="#14b8a6"
-                strokeWidth={3}
-                fill="url(#scanGradient)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+              <Bar dataKey="score" fill="#14b8a6" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>      
         </div>
 
         {/* Donut Chart */}
-        <div className={cardStyle}>
+        <div className={cardStyle}>   
 
           <h2 className="text-lg font-bold">
-            Prediction Distribution
+            Prediction Distribution   
           </h2>
 
           <p className={`text-sm mt-1 ${textMuted}`}>
-            Demonstration data
+            Predicted classes on the local test split        
           </p>
 
           <ResponsiveContainer width="100%" height={240}>
             <PieChart>
               <Pie
-                data={predictionData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={65}
-                outerRadius={95}
-                paddingAngle={5}
+                data={predictionData} 
+                dataKey="value"       
+                nameKey="name"        
+                innerRadius={65}      
+                outerRadius={95}      
+                paddingAngle={5}      
                 stroke="none"
               >
                 {predictionData.map((item) => (
                   <Cell
-                    key={item.name}
-                    fill={item.color}
+                    key={item.name}   
+                    fill={item.color} 
                   />
                 ))}
               </Pie>
 
-              <Tooltip formatter={(value) => `${value}%`} />
+              <Tooltip formatter={(value) => `${value} images`} />
             </PieChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>      
 
-          <div className="space-y-4">
+          <div className="space-y-4"> 
             {predictionData.map((item) => (
               <div
-                key={item.name}
+                key={item.name}       
                 className="flex justify-between items-center"
               >
                 <div className="flex items-center gap-2">
@@ -378,12 +315,12 @@ export default function Dashboard() {
                   />
 
                   <span className="text-sm">
-                    {item.name}
+                    {item.name}       
                   </span>
                 </div>
 
                 <span className="font-bold">
-                  {item.value}%
+                  {item.value} ({(item.value / 624 * 100).toFixed(2)}%)       
                 </span>
               </div>
             ))}
@@ -391,11 +328,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Model Architecture */}
-      <div className={cardStyle}>
+      {/* Model Architecture */}      
+      <div className={cardStyle}>     
 
         <h2 className="text-xl font-bold">
-          Hybrid CNN Architecture
+          Hybrid CNN Architecture     
         </h2>
 
         <p className={`text-sm mt-2 mb-6 ${textMuted}`}>
@@ -407,32 +344,32 @@ export default function Dashboard() {
 
           {[
             {
-              title: "MobileNetV2",
+              title: "MobileNetV2",   
               description:
                 "Lightweight and computationally efficient feature extraction.",
               icon: Zap,
-              color: "#14b8a6",
+              color: "#14b8a6",       
             },
             {
-              title: "DenseNet121",
+              title: "DenseNet121",   
               description:
-                "Dense feature connections and improved feature reuse.",
+                "Dense feature connections and improved feature reuse.",    
               icon: Layers,
-              color: "#3b82f6",
+              color: "#3b82f6",       
             },
             {
               title: "Hybrid Classification",
               description:
-                "Concatenated features with dense layers and sigmoid output.",
-              icon: BrainCircuit,
-              color: "#a855f7",
+                "Two 320 × 320 RGB inputs, concatenated features, Dense(256), dropout (0.5), and two-class softmax output. 9,886,082 parameters.",
+              icon: BrainCircuit,     
+              color: "#a855f7",       
             },
           ].map((model) => {
-            const Icon = model.icon;
+            const Icon = model.icon;  
 
             return (
               <motion.div
-                key={model.title}
+                key={model.title}     
                 whileHover={{ scale: 1.02 }}
                 className={`p-5 rounded-xl border ${
                   darkMode
@@ -446,11 +383,11 @@ export default function Dashboard() {
                 />
 
                 <h3 className="font-bold mt-4">
-                  {model.title}
+                  {model.title}       
                 </h3>
 
-                <p className={`text-sm mt-2 leading-relaxed ${textMuted}`}>
-                  {model.description}
+                <p className={`text-sm mt-2 leading-relaxed ${textMuted}`}> 
+                  {model.description} 
                 </p>
               </motion.div>
             );
@@ -474,9 +411,9 @@ export default function Dashboard() {
 
           <p className={`text-sm mt-1 ${textMuted}`}>
             PneumoNet is an academic research project.
-            Demonstration statistics are simulated.
+            Evaluation results are a fixed snapshot of the local test split. Original training data independence is unverified.
             Model predictions must not replace professional
-            medical diagnosis.
+            medical diagnosis.        
           </p>
         </div>
       </div>

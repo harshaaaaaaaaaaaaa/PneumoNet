@@ -1,0 +1,22 @@
+{
+    "model": "hybrid_model_11.keras",
+    "preprocessing": "model_specific",
+    "class_mapping": {
+        "0": "NORMAL",
+        "1": "PNEUMONIA"
+    },
+    "total_images": 624,
+    "accuracy": 84.94,
+    "precision": 80.96,
+    "recall": 99.23,
+    "specificity": 61.11,
+    "f1_score": 89.17,
+    "balanced_accuracy": 80.17,
+    "confusion_matrix": {
+        "TN": 143,
+        "FP": 91,
+        "FN": 3,
+        "TP": 387
+    },
+    "evaluation_note": "Research evaluation on local test split. Original training data independence unverified."
+}

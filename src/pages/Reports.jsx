@@ -27,35 +27,34 @@ import {
   Cell,
 } from "recharts";
 
-const precision = 88.89;
-const recall = 100;
-const f1 = (2 * precision * recall) / (precision + recall);
 
 const metrics = [
   {
     name: "Accuracy",
-    value: 88.78,
+    value: 84.94,
     color: "#14b8a6",
     description: "Percentage of correctly classified images.",
   },
   {
     name: "Precision",
-    value: precision,
+    value: 80.96,
     color: "#3b82f6",
     description: "Proportion of positive predictions that are correct.",
   },
   {
     name: "Recall",
-    value: recall,
+    value: 99.23,
     color: "#a855f7",
     description: "Proportion of actual positive cases identified.",
   },
   {
     name: "F1-Score",
-    value: Number(f1.toFixed(2)),
+    value: 89.17,
     color: "#f97316",
     description: "Harmonic mean of precision and recall.",
   },
+  { name: "Specificity", value: 61.11, color: "#0891b2", description: "Proportion of actual Normal images correctly classified." },
+  { name: "Balanced accuracy", value: 80.17, color: "#6366f1", description: "Mean of recall and specificity." },
 ];
 
 const dataset = [
@@ -68,16 +67,15 @@ const architecture = [
   ["Model", "Hybrid CNN"],
   ["First Backbone", "MobileNetV2"],
   ["Second Backbone", "DenseNet121"],
-  ["Input Image Size", "224 × 224 × 3"],
-  ["MobileNetV2 Features", "1,280"],
-  ["DenseNet121 Features", "1,024"],
-  ["Combined Features", "2,304"],
+  ["Input Image Size", "320 × 320 × 3"],
+  ["Input Branches", "2"],
+  ["Preprocessing", "Separate backbone-specific preprocessing"],
   ["Dense Layer", "256 Neurons"],
   ["Activation Function", "ReLU"],
   ["Dropout", "0.5"],
-  ["Output Activation", "Sigmoid"],
+  ["Output Activation", "Softmax (2 outputs)"],
   ["Classification", "Normal / Pneumonia"],
-  ["Total Parameters", "Approximately 10.54 Million"],
+  ["Total Parameters", "9,886,082"],
   ["Framework", "TensorFlow / Keras"],
 ];
 
@@ -106,9 +104,14 @@ MODEL PERFORMANCE
 -----------------
 ${metrics.map((m) => `${m.name}: ${m.value}%`).join("\n")}
 
-Accuracy, precision and recall are previously reported values.
-F1-score is calculated from the reported precision and recall.
-These metrics require verification against a consistent test set.
+Evaluated on 624 local test images using backbone-specific preprocessing.
+Original training data independence is unverified.
+Positive class: Pneumonia.
+
+CONFUSION MATRIX
+----------------
+Actual Normal: 143 predicted Normal, 91 predicted Pneumonia
+Actual Pneumonia: 3 predicted Normal, 387 predicted Pneumonia
 
 DATASET DISTRIBUTION
 --------------------
@@ -214,7 +217,7 @@ This report must not be used for medical diagnosis.
 
           <div className="flex flex-wrap gap-3 mt-6">
 
-            {["Deep Learning", "Transfer Learning",
+            {["Deep Learning", 
               "Binary Classification"].map((item) => (
               <span
                 key={item}
@@ -230,7 +233,7 @@ This report must not be used for medical diagnosis.
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2
-      xl:grid-cols-4 gap-5">
+      xl:grid-cols-3 gap-5">
 
         {metrics.map((metric, index) => (
           <motion.div
@@ -285,10 +288,9 @@ This report must not be used for medical diagnosis.
         <Info size={22} className="text-amber-500 shrink-0" />
 
         <p className={`text-sm ${muted}`}>
-          Accuracy, precision and recall are previously
-          reported research values. F1-score is derived
-          from precision and recall. These values have not
-          yet been verified against the same evaluation run.
+          All six metrics come from the same local evaluation of 624 images.
+          Original training data independence is unverified.
+          Pneumonia is the positive class.
         </p>
       </div>
 
@@ -325,12 +327,12 @@ This report must not be used for medical diagnosis.
             <Activity className="text-teal-500" />
 
             <h2 className="text-xl font-bold">
-              Model Performance Comparison
+              Model Evaluation Metrics
             </h2>
           </div>
 
           <p className={`text-sm mt-2 mb-7 ${muted}`}>
-            Previously reported and derived evaluation metrics.
+            Measured metrics from the local test split.
           </p>
 
           <ResponsiveContainer width="100%" height={350}>
@@ -344,6 +346,11 @@ This report must not be used for medical diagnosis.
 
               <XAxis
                 dataKey="name"
+                interval={0}
+                angle={-25}
+                textAnchor="end"
+                height={75}
+                tick={{ fontSize: 11 }}
                 stroke="#94a3b8"
                 axisLine={false}
                 tickLine={false}
@@ -381,6 +388,20 @@ This report must not be used for medical diagnosis.
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          <div className="mt-8">
+            <h3 className="text-xl font-bold mb-2">Confusion Matrix</h3>
+            <p className={`text-sm mb-4 ${muted}`}>624 test images; rows are actual labels and columns are predicted labels.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-center text-sm border-separate border-spacing-2">
+                <thead><tr><th className="p-2">Actual / Predicted</th><th>Normal</th><th>Pneumonia</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Normal</th><td className="rounded-xl bg-teal-500/15 p-4"><strong className="text-2xl">143</strong><div>True negative</div></td><td className="rounded-xl bg-orange-500/15 p-4"><strong className="text-2xl">91</strong><div>False positive</div></td></tr>
+                  <tr><th scope="row">Pneumonia</th><td className="rounded-xl bg-orange-500/15 p-4"><strong className="text-2xl">3</strong><div>False negative</div></td><td className="rounded-xl bg-teal-500/15 p-4"><strong className="text-2xl">387</strong><div>True positive</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p className={`text-sm mt-4 ${muted}`}>The model missed 3 of 390 Pneumonia images and incorrectly classified 91 of 234 Normal images.</p>
+          </div>
         </motion.div>
       )}
 
