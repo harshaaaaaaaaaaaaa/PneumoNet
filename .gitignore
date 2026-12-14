@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+
+# Production build
+dist/
+dist-ssr/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+*.local
+
+# Log files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor files
+.vscode/
+.idea/
+.cursor/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Python backend
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Deep learning model files
+*.h5
+*.keras
+*.hdf5
+*.pth
+*.pt
+*.onnx
+
+# Datasets and uploaded images
+dataset/
+datasets/
+chest_xray/
+uploads/
+
+# Private credentials
+*.pem
+*.key
+credentials.json
