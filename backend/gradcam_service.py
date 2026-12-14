@@ -13,37 +13,50 @@ from backend.model_service import (
     IMAGE_SIZE,
 )
 
-grad_model = None
+mobile_grad_model = None
+dense_grad_model = None
 
 
+# Load independent CNN feature extractors
 def load_gradcam_model():
-    global grad_model
+    global mobile_grad_model, dense_grad_model
 
     model = load_model()
 
     with model_lock:
-        if grad_model is None:
-            grad_model = tf.keras.Model(
-                inputs=model.inputs,
-                outputs=[
-                    model.get_layer("out_relu").output,
-                    model.get_layer("relu").output,
-                ],
+
+        if mobile_grad_model is None:
+            mobile_grad_model = tf.keras.Model(
+                inputs=model.inputs[0],
+                outputs=model.get_layer("out_relu").output,
+                name="mobilenet_feature_extractor"
             )
 
-    return grad_model
+        if dense_grad_model is None:
+            dense_grad_model = tf.keras.Model(
+                inputs=model.inputs[1],
+                outputs=model.get_layer("relu").output,
+                name="densenet_feature_extractor"
+            )
+
+    return mobile_grad_model, dense_grad_model
 
 
+# Calculate Grad-CAM heatmap
 def calculate_heatmap(features, gradients):
+
     if gradients is None:
         raise ValueError("Gradients are unavailable")
 
     weights = tf.reduce_mean(
-        gradients, axis=(1, 2), keepdims=True
+        gradients,
+        axis=(1, 2),
+        keepdims=True
     )
 
     heatmap = tf.reduce_sum(
-        features * weights, axis=-1
+        features * weights,
+        axis=-1
     )[0]
 
     heatmap = tf.maximum(heatmap, 0).numpy()
@@ -54,7 +67,9 @@ def calculate_heatmap(features, gradients):
     return heatmap
 
 
+# Normalize heatmap
 def normalize_heatmap(heatmap):
+
     maximum = np.max(heatmap)
 
     if maximum > 0:
@@ -63,7 +78,9 @@ def normalize_heatmap(heatmap):
     return np.zeros_like(heatmap)
 
 
+# Overlay heatmap on original X-ray
 def create_overlay(image, heatmap):
+
     original = np.asarray(
         image.convert("RGB").resize(
             IMAGE_SIZE,
@@ -82,7 +99,8 @@ def create_overlay(image, heatmap):
     )
 
     values = np.asarray(
-        heatmap_image, dtype=np.float32
+        heatmap_image,
+        dtype=np.float32
     ) / 255.0
 
     red = np.clip(
@@ -98,7 +116,8 @@ def create_overlay(image, heatmap):
     )
 
     colored = np.stack(
-        [red, green, blue], axis=-1
+        [red, green, blue],
+        axis=-1
     ) * 255
 
     alpha = 0.5 * values[..., np.newaxis]
@@ -112,8 +131,11 @@ def create_overlay(image, heatmap):
     return Image.fromarray(overlay)
 
 
+# Convert image into Base64 PNG
 def encode_image(image):
+
     with BytesIO() as buffer:
+
         image.save(buffer, format="PNG")
 
         encoded = base64.b64encode(
@@ -123,9 +145,14 @@ def encode_image(image):
     return f"data:image/png;base64,{encoded}"
 
 
+# Generate optimized Grad-CAM
 def generate_gradcam(image):
+
     model = load_model()
-    cam_model = load_gradcam_model()
+
+    mobile_cam_model, dense_cam_model = (
+        load_gradcam_model()
+    )
 
     mobile_input, dense_input = preprocess_image(image)
 
@@ -134,12 +161,11 @@ def generate_gradcam(image):
 
     with model_lock:
 
-        # STEP 1:
-        # Extract CNN feature maps outside GradientTape.
-        # No backbone gradient tracking is required.
+        # STEP 1: Sequential CNN feature extraction
 
-        mobile_features, dense_features = cam_model(
-            [mobile_input, dense_input],
+        # MobileNetV2 feature extraction
+        mobile_features = mobile_cam_model(
+            mobile_input,
             training=False
         )
 
@@ -147,11 +173,17 @@ def generate_gradcam(image):
             mobile_features
         )
 
+        # DenseNet121 feature extraction
+        dense_features = dense_cam_model(
+            dense_input,
+            training=False
+        )
+
         dense_features = tf.stop_gradient(
             dense_features
         )
 
-        # Retrieve the original trained classifier layers.
+        # Retrieve original trained classifier layers
 
         mobile_pooling = model.get_layer(
             "global_average_pooling2d"
@@ -166,9 +198,7 @@ def generate_gradcam(image):
         dropout_layer = model.get_layer("dropout")
         classifier = model.get_layer("dense_1")
 
-        # STEP 2:
-        # Track gradients only from the final feature maps
-        # through the original classification head.
+        # STEP 2: Track only classifier gradients
 
         with tf.GradientTape(
             watch_accessed_variables=False
@@ -199,7 +229,7 @@ def generate_gradcam(image):
                 training=False
             )
 
-            # Calculate pre-softmax logits.
+            # Calculate pre-softmax logits
 
             logits = tf.matmul(
                 classifier_input,
@@ -215,8 +245,7 @@ def generate_gradcam(image):
 
             class_score = logits[:, predicted_index]
 
-        # STEP 3:
-        # Calculate gradients for both feature maps.
+        # STEP 3: Calculate gradients
 
         mobile_gradients, dense_gradients = tape.gradient(
             class_score,
@@ -233,7 +262,7 @@ def generate_gradcam(image):
             dense_gradients
         )
 
-        # Release references to intermediate tensors.
+        # Release intermediate tensor references
 
         del mobile_features
         del dense_features
@@ -243,23 +272,25 @@ def generate_gradcam(image):
         del dense_input
         del tape
 
-    # STEP 4:
-    # Normalize and combine both Grad-CAM heatmaps.
+    # STEP 4: Normalize and combine heatmaps
 
     mobile_heatmap = normalize_heatmap(mobile_raw)
+
     dense_heatmap = normalize_heatmap(dense_raw)
 
     combined_heatmap = (
         mobile_heatmap + dense_heatmap
     ) / 2.0
 
-    # STEP 5:
-    # Preserve the existing frontend response format.
+    # STEP 5: Return existing frontend response
 
     return {
         "success": True,
+
         "prediction": CLASS_NAMES[predicted_index],
+
         "method": "Grad-CAM",
+
         "target": "Predicted class logit",
 
         "mobilenet_heatmap": encode_image(
