@@ -28,7 +28,6 @@ def load_gradcam_model():
                 outputs=[
                     model.get_layer("out_relu").output,
                     model.get_layer("relu").output,
-                    model.get_layer("dense_1").input,
                 ],
             )
 
@@ -47,9 +46,7 @@ def calculate_heatmap(features, gradients):
         features * weights, axis=-1
     )[0]
 
-    heatmap = tf.maximum(heatmap, 0)
-
-    heatmap = heatmap.numpy()
+    heatmap = tf.maximum(heatmap, 0).numpy()
 
     if not np.isfinite(heatmap).all():
         raise ValueError("Invalid Grad-CAM values")
@@ -88,7 +85,6 @@ def create_overlay(image, heatmap):
         heatmap_image, dtype=np.float32
     ) / 255.0
 
-    # Generate a JET-style color map
     red = np.clip(
         1.5 - np.abs(4 * values - 3), 0, 1
     )
@@ -117,12 +113,12 @@ def create_overlay(image, heatmap):
 
 
 def encode_image(image):
-    buffer = BytesIO()
-    image.save(buffer, format="PNG")
+    with BytesIO() as buffer:
+        image.save(buffer, format="PNG")
 
-    encoded = base64.b64encode(
-        buffer.getvalue()
-    ).decode("utf-8")
+        encoded = base64.b64encode(
+            buffer.getvalue()
+        ).decode("utf-8")
 
     return f"data:image/png;base64,{encoded}"
 
@@ -137,20 +133,74 @@ def generate_gradcam(image):
     dense_input = tf.convert_to_tensor(dense_input)
 
     with model_lock:
-        with tf.GradientTape() as tape:
-            tape.watch([mobile_input, dense_input])
 
-            mobile_features, dense_features, classifier_input = (
-                cam_model(
-                    [mobile_input, dense_input],
-                    training=False
-                )
+        # STEP 1:
+        # Extract CNN feature maps outside GradientTape.
+        # No backbone gradient tracking is required.
+
+        mobile_features, dense_features = cam_model(
+            [mobile_input, dense_input],
+            training=False
+        )
+
+        mobile_features = tf.stop_gradient(
+            mobile_features
+        )
+
+        dense_features = tf.stop_gradient(
+            dense_features
+        )
+
+        # Retrieve the original trained classifier layers.
+
+        mobile_pooling = model.get_layer(
+            "global_average_pooling2d"
+        )
+
+        dense_pooling = model.get_layer(
+            "global_average_pooling2d_1"
+        )
+
+        concatenate = model.get_layer("concatenate")
+        hidden_layer = model.get_layer("dense")
+        dropout_layer = model.get_layer("dropout")
+        classifier = model.get_layer("dense_1")
+
+        # STEP 2:
+        # Track gradients only from the final feature maps
+        # through the original classification head.
+
+        with tf.GradientTape(
+            watch_accessed_variables=False
+        ) as tape:
+
+            tape.watch([
+                mobile_features,
+                dense_features
+            ])
+
+            mobile_vector = mobile_pooling(
+                mobile_features
             )
 
-            classifier = model.get_layer("dense_1")
+            dense_vector = dense_pooling(
+                dense_features
+            )
 
-            # Use pre-softmax logits to avoid
-            # saturated softmax gradients.
+            merged = concatenate([
+                mobile_vector,
+                dense_vector
+            ])
+
+            hidden = hidden_layer(merged)
+
+            classifier_input = dropout_layer(
+                hidden,
+                training=False
+            )
+
+            # Calculate pre-softmax logits.
+
             logits = tf.matmul(
                 classifier_input,
                 classifier.kernel
@@ -159,36 +209,52 @@ def generate_gradcam(image):
             if classifier.use_bias:
                 logits = logits + classifier.bias
 
-            probabilities = tf.nn.softmax(logits)
-
             predicted_index = int(
-                tf.argmax(probabilities[0]).numpy()
+                tf.argmax(logits[0]).numpy()
             )
 
             class_score = logits[:, predicted_index]
+
+        # STEP 3:
+        # Calculate gradients for both feature maps.
 
         mobile_gradients, dense_gradients = tape.gradient(
             class_score,
             [mobile_features, dense_features]
         )
 
-    mobile_raw = calculate_heatmap(
-        mobile_features,
-        mobile_gradients
-    )
+        mobile_raw = calculate_heatmap(
+            mobile_features,
+            mobile_gradients
+        )
 
-    dense_raw = calculate_heatmap(
-        dense_features,
-        dense_gradients
-    )
+        dense_raw = calculate_heatmap(
+            dense_features,
+            dense_gradients
+        )
+
+        # Release references to intermediate tensors.
+
+        del mobile_features
+        del dense_features
+        del mobile_gradients
+        del dense_gradients
+        del mobile_input
+        del dense_input
+        del tape
+
+    # STEP 4:
+    # Normalize and combine both Grad-CAM heatmaps.
 
     mobile_heatmap = normalize_heatmap(mobile_raw)
     dense_heatmap = normalize_heatmap(dense_raw)
 
-    # Equal-weight visualization of both branches.
     combined_heatmap = (
         mobile_heatmap + dense_heatmap
     ) / 2.0
+
+    # STEP 5:
+    # Preserve the existing frontend response format.
 
     return {
         "success": True,
