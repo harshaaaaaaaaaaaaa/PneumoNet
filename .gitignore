@@ -64,3 +64,6 @@ backend/gradcam_test/
 
 # Production hybrid model
 !backend/models/hybrid_model_11.keras
+
+# Cloudflare Tunnel executable
+/cloudflared.exe

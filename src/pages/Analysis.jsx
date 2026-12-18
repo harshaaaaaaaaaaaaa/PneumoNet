@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useOutletContext } from "react-router-dom";
 import axios from "axios";
+import { getApiUrl } from "../config/api";
 import { motion } from "framer-motion";
 import {
   UploadCloud,
@@ -166,11 +167,7 @@ export default function Analysis() {
     setHistoryWarning("");
 
     try {
-      let settings = {};
-      try {
-        settings = JSON.parse(localStorage.getItem("pneumonet-settings") || "{}") || {};
-      } catch { /* Use default configuration. */ }
-      const base = new URL(settings.apiUrl || import.meta.env.VITE_API_URL || "http://127.0.0.1:8000");
+      const base = new URL(getApiUrl());
       if (base.protocol !== "https:" && !(base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname))) {
         throw new Error("Use an HTTPS backend or a local development server.");
       }
